@@ -1,14 +1,33 @@
-# 🛡️ Sentinel-Shield
+<p align="center">
+  <img src="./public/sentinel.png" alt="Sentinel Logo" width="180" />
+</p>
 
-> **Stop scams before they land in your inbox.**  
-> *Active Threat Intelligence, Synthetic Counter-Offensives & Decoupled Fraud Detection System*
+<h1 align="center">SENTINEL</h1>
 
-![License: MIT](https://img.shields.io/badge/License-MIT-000000.svg?style=for-the-badge)
-![React](https://img.shields.io/badge/React_19-000000?style=for-the-badge&logo=react)
-![Vite](https://img.shields.io/badge/Vite_6-000000?style=for-the-badge&logo=vite)
-![TanStack Start](https://img.shields.io/badge/TanStack_Start-000000?style=for-the-badge)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-000000?style=for-the-badge&logo=tailwindcss)
-![Supabase](https://img.shields.io/badge/Supabase-000000?style=for-the-badge&logo=supabase)
+<p align="center">
+  <strong>Active Threat Intelligence, Synthetic Counter-Offensives & Decoupled Fraud Detection System</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/your-org/sentinel/blob/main/LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-000000.svg?style=for-the-badge" alt="License: MIT" />
+  </a>
+  <a href="https://react.dev/">
+    <img src="https://img.shields.io/badge/React_19-000000?style=for-the-badge&logo=react" alt="React 19" />
+  </a>
+  <a href="https://vitejs.dev/">
+    <img src="https://img.shields.io/badge/Vite_6-000000?style=for-the-badge&logo=vite" alt="Vite 6" />
+  </a>
+  <a href="https://tanstack.com/start">
+    <img src="https://img.shields.io/badge/TanStack_Start-000000?style=for-the-badge" alt="TanStack Start" />
+  </a>
+  <a href="https://tailwindcss.com/">
+    <img src="https://img.shields.io/badge/Tailwind_v4-000000?style=for-the-badge&logo=tailwindcss" alt="Tailwind CSS" />
+  </a>
+  <a href="https://supabase.com/">
+    <img src="https://img.shields.io/badge/Supabase-000000?style=for-the-badge&logo=supabase" alt="Supabase" />
+  </a>
+</p>
 
 ---
 
