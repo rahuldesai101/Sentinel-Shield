@@ -1,18 +1,62 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { LayoutDashboard, ScanSearch, History, Settings, LogOut, Shield, Menu, Moon, Sun, X, Sparkles, QrCode, Globe, FileWarning, KeyRound, Cloud } from "lucide-react";
+import {
+  LayoutDashboard, ScanSearch, History, Settings, LogOut, Menu, Moon, Sun, X,
+  Sparkles, QrCode, Globe, FileWarning, KeyRound, Cloud, PanelLeftClose, PanelLeftOpen, ChevronUp,
+  AudioLines, ShieldHalf,
+} from "lucide-react";
+
+import sentinelLogo from "@/assets/sentinel-logo.png.asset.json";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { NotificationBell } from "@/components/notification-bell";
-import { readGroqSettings } from "@/lib/ai-config";
+import { useAiProvider } from "@/hooks/use-ai-config";
+
+/**
+ * In-memory session cache. `supabase.auth.getSession()` reads the locally
+ * persisted session without a network round-trip; a full `getUser()`
+ * verification only runs once per app load (or when the session changes),
+ * so sub-route clicks never block on the auth server.
+ */
+let verifiedUser: User | null = null;
+let verifiedAt = 0;
+const VERIFY_TTL = 5 * 60_000;
+
+if (typeof window !== "undefined") {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    verifiedUser = session?.user ?? null;
+    verifiedAt = session ? Date.now() : 0;
+  });
+}
+
+async function resolveUser(): Promise<User | null> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const session = sessionData.session;
+  if (!session) {
+    verifiedUser = null;
+    return null;
+  }
+  if (verifiedUser && verifiedUser.id === session.user.id && Date.now() - verifiedAt < VERIFY_TTL) {
+    return verifiedUser;
+  }
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    verifiedUser = null;
+    return null;
+  }
+  verifiedUser = data.user;
+  verifiedAt = Date.now();
+  return data.user;
+}
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+    const user = await resolveUser();
+    if (!user) throw redirect({ to: "/auth" });
+    return { user };
   },
   component: AuthedLayout,
 });
@@ -24,10 +68,146 @@ const NAV = [
   { to: "/qr-shield", icon: QrCode, label: "QR Shield" },
   { to: "/url-scan", icon: Globe, label: "URL Reputation" },
   { to: "/file-scan", icon: FileWarning, label: "Attachment Scan" },
+  { to: "/voice-scan", icon: AudioLines, label: "Voice Deepfake" },
+  { to: "/admin/simulations", icon: ShieldHalf, label: "Phishing Range" },
   { to: "/history", icon: History, label: "History" },
+] as const;
+
+const SECONDARY = [
   { to: "/api-keys", icon: KeyRound, label: "AI Provider" },
   { to: "/settings", icon: Settings, label: "Settings" },
 ] as const;
+
+const SIDEBAR_KEY = "sentinel:sidebar:collapsed";
+
+/** Nav rail — hoisted + memoized so it never re-renders on unrelated state. */
+const NavList = memo(function NavList({ mini }: { mini: boolean }) {
+  return (
+    <nav className="flex-1 overflow-y-auto overflow-x-hidden p-2">
+      {NAV.map((n) => {
+        const base = `relative flex items-center gap-3 rounded-md px-3 min-h-12 font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted-foreground transition-colors duration-150 hover:bg-white/5 hover:text-foreground ${mini ? "lg:justify-center lg:px-0" : ""}`;
+        return (
+          <Link
+            key={n.to}
+            to={n.to}
+            preload="intent"
+            title={mini ? n.label : undefined}
+            aria-label={n.label}
+            className={base}
+            activeProps={{ className: `${base} nav-active !text-foreground` }}
+          >
+            <n.icon className="h-4 w-4 shrink-0" />
+            <span className={mini ? "lg:hidden truncate" : "truncate"}>{n.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+});
+
+type SidebarProps = {
+  mini: boolean;
+  ctrlOpen: boolean;
+  setCtrlOpen: (fn: (v: boolean) => boolean) => void;
+  closeCtrl: () => void;
+  closeDrawer: () => void;
+  provider: "lovable" | "groq";
+  dark: boolean;
+  toggleTheme: () => void;
+  signOut: () => void;
+  toggleCollapsed: () => void;
+  collapsed: boolean;
+  initial: string;
+  displayName: string;
+  onMiniAvatarClick: () => void;
+};
+
+const SidebarBody = memo(function SidebarBody({
+  mini, ctrlOpen, setCtrlOpen, closeCtrl, closeDrawer, provider, dark, toggleTheme,
+  signOut, toggleCollapsed, collapsed, initial, displayName, onMiniAvatarClick,
+}: SidebarProps) {
+  return (
+    <>
+      <div className={`flex min-h-16 items-center justify-between gap-2 hairline-b px-4 ${mini ? "lg:justify-center lg:px-0" : ""}`}>
+        <Link to="/dashboard" preload="intent" className="flex min-w-0 items-center gap-2">
+          <img src={sentinelLogo.url} alt="Sentinel logo" width={32} height={32} className="h-8 w-8 shrink-0 object-contain" />
+          <span className={`truncate font-mono text-sm font-bold uppercase tracking-[0.2em] ${mini ? "lg:hidden" : ""}`}>Sentinel</span>
+        </Link>
+        <button onClick={closeDrawer} aria-label="Close navigation" className="lg:hidden p-2">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <NavList mini={mini} />
+
+      {/* Control center — account, AI provider, settings, theme, sign out */}
+      <div className="hairline-t p-2">
+        {ctrlOpen && (
+          <div className={`gpu-layer mb-2 overflow-hidden rounded-md border border-[var(--hairline)] bg-[var(--surface-strong)] backdrop-blur-xl ${mini ? "lg:hidden" : ""}`}>
+            {SECONDARY.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to}
+                preload="intent"
+                onClick={closeCtrl}
+                className="flex items-center gap-3 px-3 min-h-11 font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted-foreground transition-colors duration-150 hover:bg-white/5 hover:text-foreground"
+              >
+                <n.icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{n.label}</span>
+                {n.to === "/api-keys" && (
+                  <span className={`status-token ml-auto gap-1 ${provider === "groq" ? "status-neon" : ""}`}>
+                    {provider === "groq" ? <Sparkles className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
+                    {provider === "groq" ? "Groq" : "Lovable"}
+                  </span>
+                )}
+              </Link>
+            ))}
+
+            <button
+              onClick={toggleTheme}
+              className="flex w-full items-center gap-3 px-3 min-h-11 font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted-foreground transition-colors duration-150 hover:bg-white/5 hover:text-foreground"
+            >
+              {dark ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+              <span>{dark ? "Light" : "Dark"} mode</span>
+            </button>
+
+            <button
+              onClick={signOut}
+              className="flex w-full items-center gap-3 px-3 min-h-11 font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted-foreground transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)] hover:text-[var(--destructive)]"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        )}
+
+        <button
+          onClick={() => (mini ? onMiniAvatarClick() : setCtrlOpen((v) => !v))}
+          aria-expanded={ctrlOpen}
+          title="Control center"
+          className={`flex w-full items-center gap-3 rounded-md px-3 py-3 text-left transition-colors duration-150 hover:bg-white/5 ${mini ? "lg:justify-center lg:px-0" : ""}`}
+        >
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-gradient-to-br from-[var(--neon)] to-[var(--violet)] font-mono text-xs font-bold text-[var(--primary-foreground)]">{initial}</div>
+          <div className={`min-w-0 flex-1 ${mini ? "lg:hidden" : ""}`}>
+            <div className="truncate font-mono text-[0.7rem] uppercase tracking-wider">{displayName}</div>
+            <div className="truncate meta text-muted-foreground">Control center</div>
+          </div>
+          <ChevronUp className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ctrlOpen ? "" : "rotate-180"} ${mini ? "lg:hidden" : ""}`} />
+        </button>
+
+        {/* Single collapse control — desktop only */}
+        <button
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="mt-1 hidden w-full items-center justify-center gap-2 rounded-md hairline-t py-3 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-muted-foreground transition-colors duration-150 hover:bg-white/5 hover:text-foreground lg:flex"
+        >
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <><PanelLeftClose className="h-4 w-4" /> Collapse</>}
+        </button>
+      </div>
+    </>
+  );
+});
 
 function AuthedLayout() {
   const { user } = Route.useRouteContext();
@@ -36,101 +216,111 @@ function AuthedLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [dark, setDark] = useState(false);
   const [open, setOpen] = useState(false);
-  const [provider, setProvider] = useState<"lovable" | "groq">("lovable");
+  const [collapsed, setCollapsed] = useState(false);
+  const [ctrlOpen, setCtrlOpen] = useState(false);
+  const provider = useAiProvider();
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-    const sync = () => {
-      const s = readGroqSettings();
-      setProvider(s.enabled && s.apiKey ? "groq" : "lovable");
-    };
-    sync();
-    window.addEventListener("sentinel:ai-config-changed", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("sentinel:ai-config-changed", sync);
-      window.removeEventListener("storage", sync);
-    };
+    setDark(!document.documentElement.classList.contains("light"));
+    try { setCollapsed(localStorage.getItem(SIDEBAR_KEY) === "true"); } catch {}
   }, []);
 
-  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => { setOpen(false); setCtrlOpen(false); }, [pathname]);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try { localStorage.setItem("theme", next ? "dark" : "light"); } catch {}
-  };
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((v) => {
+      const next = !v;
+      try { localStorage.setItem(SIDEBAR_KEY, String(next)); } catch {}
+      return next;
+    });
+  }, []);
 
-  const signOut = async () => {
+  const toggleTheme = useCallback(() => {
+    setDark((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("light", !next);
+      document.documentElement.classList.toggle("dark", next);
+      try { localStorage.setItem("theme", next ? "dark" : "light"); } catch {}
+      return next;
+    });
+  }, []);
+
+  const signOut = useCallback(async () => {
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
     toast.success("Signed out");
     navigate({ to: "/auth", replace: true });
+  }, [navigate, qc]);
+
+  const closeCtrl = useCallback(() => setCtrlOpen(false), []);
+  const closeDrawer = useCallback(() => setOpen(false), []);
+  const goSettings = useCallback(() => { navigate({ to: "/settings" }); }, [navigate]);
+
+  const displayName = user.user_metadata?.full_name || user.email || "";
+  const initial = (displayName || "?").charAt(0).toUpperCase();
+  const current = [...NAV, ...SECONDARY].find((n) => pathname.startsWith(n.to));
+  const railWidth = collapsed ? "lg:w-16" : "lg:w-60";
+
+  const sidebarProps = {
+    ctrlOpen, setCtrlOpen, closeCtrl, closeDrawer, provider, dark, toggleTheme,
+    signOut, toggleCollapsed, collapsed, initial, displayName, onMiniAvatarClick: goSettings,
   };
 
-  const initial = (user.user_metadata?.full_name || user.email || "?").charAt(0).toUpperCase();
-
   return (
-    <div className="min-h-screen aurora-bg text-foreground flex">
-      {/* Sidebar */}
-      <aside className={`fixed md:sticky md:top-0 z-40 h-screen w-64 glass-strong flex flex-col transition-transform ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
-        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
-          <Link to="/dashboard" className="flex items-center gap-2 font-semibold">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-chart-5 text-primary-foreground grid place-items-center shadow-lg shadow-primary/30"><Shield className="h-4 w-4" /></div>
-            <span className="bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text">Sentinel</span>
-          </Link>
-          <button onClick={() => setOpen(false)} className="md:hidden p-1"><X className="h-5 w-5" /></button>
-        </div>
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {NAV.map((n) => (
-            <Link key={n.to} to={n.to} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm hover:bg-white/5 transition group"
-              activeProps={{ className: "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-medium border border-primary/20 shadow-sm shadow-primary/10" }}>
-              <n.icon className="h-4 w-4 shrink-0" /> {n.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="p-3 border-t border-white/10 space-y-1">
-          <button onClick={toggleTheme} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm hover:bg-white/5">
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {dark ? "Light" : "Dark"} mode
-          </button>
-          <button onClick={signOut} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm hover:bg-destructive/10 text-destructive">
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
-          <div className="flex items-center gap-2 px-2 pt-3 mt-1 border-t border-white/10">
-            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary to-chart-5 text-primary-foreground grid place-items-center text-sm font-semibold shadow-lg shadow-primary/30">{initial}</div>
-            <div className="text-xs min-w-0">
-              <div className="font-medium truncate">{user.user_metadata?.full_name || user.email}</div>
-              <div className="text-muted-foreground truncate">{user.email}</div>
-            </div>
-          </div>
-        </div>
+    <div className="flex h-dvh w-full max-w-full overflow-hidden bg-background text-foreground">
+      {/* Desktop rail — floating docked glass panel */}
+      <aside
+        className={`no-scrollbar gpu-layer hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--surface)] backdrop-blur-xl transition-[width] duration-200 ease-out lg:flex ${railWidth}`}
+      >
+        <SidebarBody mini={collapsed} {...sidebarProps} />
       </aside>
 
-      {open && <div onClick={() => setOpen(false)} className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-30" />}
+      {/* Mobile / tablet drawer */}
+      {open && (
+        <>
+          <div onClick={closeDrawer} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
+          <aside className="no-scrollbar gpu-layer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--surface-strong)] backdrop-blur-2xl shadow-[var(--shadow-ambient)] lg:hidden">
+            <SidebarBody mini={false} {...sidebarProps} />
+          </aside>
+        </>
+      )}
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 h-14 glass border-b border-white/10 flex items-center px-4 md:px-8 gap-3">
-          <button onClick={() => setOpen(true)} className="md:hidden"><Menu className="h-5 w-5" /></button>
-          <Link to="/dashboard" className="flex items-center gap-2 font-semibold md:hidden">
-            <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-primary to-chart-5 text-primary-foreground grid place-items-center"><Shield className="h-3.5 w-3.5" /></div>
-            Sentinel
-          </Link>
-          <div className="flex-1" />
-          <Link
-            to="/api-keys"
-            title={provider === "groq" ? "Using Groq (click to change)" : "Using Lovable AI (click to switch to Groq)"}
-            className={`hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition ${provider === "groq" ? "bg-chart-5/15 border-chart-5/40 text-chart-5" : "bg-primary/10 border-primary/30 text-primary"}`}
-          >
-            {provider === "groq" ? <Sparkles className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
-            {provider === "groq" ? "Groq" : "Lovable AI"}
-          </Link>
-          <NotificationBell />
+      <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="gpu-layer z-30 grid min-h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--hairline)] bg-[var(--surface)] px-3 backdrop-blur-xl sm:px-5">
+          <div className="flex items-center gap-2">
+            <button onClick={() => setOpen(true)} aria-label="Open navigation" className="grid h-11 w-11 place-items-center rounded-md border border-[var(--hairline)] glass-hover lg:hidden">
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="min-w-0">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 font-mono text-[0.65rem] uppercase tracking-[0.2em]">
+              <Link to="/dashboard" preload="intent" className="shrink-0 text-muted-foreground hover:text-foreground">Sentinel</Link>
+              <span className="shrink-0 text-muted-foreground">/</span>
+              <span className="truncate font-bold">{current?.label ?? "Console"}</span>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to="/api-keys"
+              preload="intent"
+              title={provider === "groq" ? "Using Groq — click to change" : "Using Lovable AI — click to switch to Groq"}
+              className={`status-token hidden gap-1.5 sm:inline-flex ${provider === "groq" ? "status-neon" : ""}`}
+            >
+              {provider === "groq" ? <Sparkles className="h-3 w-3" /> : <Cloud className="h-3 w-3" />}
+              {provider === "groq" ? "Groq" : "Lovable AI"}
+            </Link>
+            <NotificationBell />
+          </div>
         </header>
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
-        </main>
+
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <main className="mx-auto w-full max-w-[1600px] min-w-0 p-4 sm:p-6 lg:p-8 2xl:p-10">
+            <Outlet />
+          </main>
+        </div>
       </div>
     </div>
   );

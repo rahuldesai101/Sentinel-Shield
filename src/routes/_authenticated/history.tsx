@@ -1,13 +1,15 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { listScans, deleteScan, clearScans } from "@/lib/scans.functions";
+import { listScans, deleteScan, clearScans, submitScanFeedback } from "@/lib/scans.functions";
 import { toast } from "sonner";
-import { Search, Trash2, Download, AlertTriangle, CheckCircle2, ScanSearch, X, Filter } from "lucide-react";
+import { Search, Trash2, Download, AlertTriangle, CheckCircle2, ScanSearch, X, Filter, ThumbsUp, ThumbsDown } from "lucide-react";
+
 import { formatDistanceToNow } from "date-fns";
+import { ScanDefense } from "@/components/scan-defense";
 
 const searchSchema = z.object({
   q: fallback(z.string(), "").default(""),
@@ -94,109 +96,131 @@ function HistoryPage() {
   if (search.confMin || search.confMax) activeFilters.push({ label: `Confidence: ${search.confMin || 0}–${search.confMax || 100}%`, onRemove: () => setSearch({ confMin: "", confMax: "" }) });
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text">History</h1>
-          <p className="text-sm text-muted-foreground mt-1">All your past scans, filtered and searchable.</p>
+    <div className="min-w-0 space-y-5">
+      <header className="grid grid-cols-1 gap-4 border-b border-border pb-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="min-w-0">
+          <div className="panel-label text-muted-foreground">Audit log</div>
+          <h1 className="display-page mt-2">History</h1>
+          <p className="meta mt-2 text-muted-foreground">All past scans, filtered and searchable.</p>
         </div>
-        <div className="flex gap-2">
-          <button onClick={exportCsv} disabled={!filtered.length} className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-xl glass glass-hover disabled:opacity-50">
+        <div className="flex flex-wrap gap-2">
+          <button onClick={exportCsv} disabled={!filtered.length} className="btn-mono-ghost">
             <Download className="h-4 w-4" /> Export CSV
           </button>
-          <button onClick={() => { if (confirm("Delete all scan history?")) clearMut.mutate(); }} disabled={!data.length} className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-xl border border-destructive/50 text-destructive hover:bg-destructive/10 disabled:opacity-50">
+          <button onClick={() => { if (confirm("Delete all scan history?")) clearMut.mutate(); }} disabled={!data.length} className="btn-mono-ghost">
             <Trash2 className="h-4 w-4" /> Clear all
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="flex gap-2 flex-wrap">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search scans..." className="w-full rounded-xl glass pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+      {/* Filter bar — one structural block */}
+      <section className="panel">
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="relative min-w-0 border-b border-border sm:border-b-0 sm:border-r-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="SEARCH SCANS…"
+              aria-label="Search scans"
+              className="w-full min-h-12 bg-background pl-10 pr-3 font-mono text-xs uppercase tracking-[0.1em] outline-none placeholder:text-muted-foreground focus:bg-muted/40"
+            />
+          </div>
+          <div className="flex">
+            {(["all", "spam", "safe"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setSearch({ verdict: f })}
+                className={`min-h-12 flex-1 border-r border-border px-4 font-mono text-[0.7rem] font-bold uppercase tracking-[0.16em] last:border-r-0 transition-colors ${search.verdict === f ? "mono-invert" : "glass-hover"}`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
         </div>
-        {(["all", "spam", "safe"] as const).map((f) => (
-          <button key={f} onClick={() => setSearch({ verdict: f })}
-            className={`px-4 py-2 text-sm rounded-xl capitalize transition ${search.verdict === f ? "bg-gradient-to-r from-primary to-chart-5 text-primary-foreground shadow-lg shadow-primary/30" : "glass glass-hover"}`}>
-            {f}
-          </button>
-        ))}
-      </div>
 
-      {activeFilters.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap glass rounded-xl p-3">
-          <Filter className="h-4 w-4 text-primary" />
-          <span className="text-xs text-muted-foreground">Filters:</span>
-          {activeFilters.map((f, i) => (
-            <span key={i} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-              {f.label}
-              <button onClick={f.onRemove} className="hover:text-destructive"><X className="h-3 w-3" /></button>
-            </span>
-          ))}
-          <button onClick={clearAllFilters} className="ml-auto text-xs text-muted-foreground hover:text-foreground underline">Clear all</button>
-        </div>
-      )}
+        {activeFilters.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
+            <Filter className="h-3.5 w-3.5 shrink-0" />
+            <span className="panel-label text-muted-foreground">Filters</span>
+            {activeFilters.map((f, i) => (
+              <span key={i} className="status-token gap-1.5">
+                {f.label}
+                <button onClick={f.onRemove} aria-label={`Remove ${f.label}`} className="no-min-target -mr-1 p-1"><X className="h-3 w-3" /></button>
+              </span>
+            ))}
+            <button onClick={clearAllFilters} className="ml-auto font-mono text-[0.65rem] uppercase tracking-[0.16em] underline">Clear all</button>
+          </div>
+        )}
+      </section>
 
       {isLoading ? (
         <div className="space-y-2">
-          {[1,2,3].map(i => <div key={i} className="h-20 rounded-xl bg-muted animate-pulse" />)}
+          {[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse border border-border bg-muted" />)}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="glass rounded-2xl p-12 text-center">
-          <ScanSearch className="h-10 w-10 mx-auto text-muted-foreground/50" />
-          <p className="mt-3 text-sm text-muted-foreground">{data.length === 0 ? "No scans yet." : "No scans match your filters."}</p>
-          {activeFilters.length > 0 && <button onClick={clearAllFilters} className="mt-3 text-sm text-primary hover:underline">Clear filters</button>}
+        <div className="panel px-4 py-16 text-center">
+          <ScanSearch className="mx-auto h-9 w-9 text-muted-foreground" />
+          <p className="meta mt-4 text-muted-foreground">{data.length === 0 ? "No scans yet." : "No scans match your filters."}</p>
+          {activeFilters.length > 0 && <button onClick={clearAllFilters} className="mt-4 font-mono text-[0.7rem] font-bold uppercase tracking-[0.16em] underline">Clear filters</button>}
         </div>
       ) : (
         <>
-          <div className="text-xs text-muted-foreground">{filtered.length} scan{filtered.length !== 1 ? "s" : ""}</div>
-          <div className="space-y-3">
+          <div className="panel-label text-muted-foreground">{filtered.length} record{filtered.length !== 1 ? "s" : ""}</div>
+          <div className="border border-border">
             {filtered.map((r: any) => (
-              <details key={r.id} className="group glass glass-hover rounded-xl overflow-hidden">
-                <summary className="cursor-pointer p-4 flex items-center gap-4 list-none">
-                  <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 border ${r.is_spam ? "bg-destructive/10 text-destructive border-destructive/20" : "bg-success/10 text-success border-success/20"}`}>
+              <details key={r.id} className="group border-b border-border last:border-b-0">
+                <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3 hover:bg-muted/40 sm:p-4">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center border border-border">
                     {r.is_spam ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm">{r.category}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-muted capitalize">{r.input_type}</span>
-                      <span className="text-xs text-muted-foreground">{Math.round(Number(r.confidence))}%</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={r.is_spam ? "status-token-solid" : "status-token"}>[{String(r.risk_level || (r.is_spam ? "spam" : "safe")).toUpperCase()}]</span>
+                      <span className="truncate font-mono text-xs font-bold uppercase tracking-[0.1em]">{r.category}</span>
+                      <span className="status-token">{r.input_type}</span>
+                      <span className="meta text-muted-foreground">{Math.round(Number(r.confidence))}%</span>
                     </div>
-                    <div className="text-xs text-muted-foreground truncate mt-0.5">{r.input_preview}</div>
+                    <div className="meta mt-1 truncate text-muted-foreground">{r.input_preview}</div>
                   </div>
-                  <div className="text-xs text-muted-foreground shrink-0 hidden sm:block">{formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</div>
-                  <button onClick={(e) => { e.preventDefault(); deleteMut.mutate(r.id); }} className="p-1.5 rounded hover:bg-destructive/10 hover:text-destructive text-muted-foreground">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="meta hidden text-muted-foreground md:block">{formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</span>
+                    <button onClick={(e) => { e.preventDefault(); deleteMut.mutate(r.id); }} aria-label="Delete scan" className="grid h-9 w-9 place-items-center border border-border glass-hover">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </summary>
-                <div className="px-4 pb-4 pt-1 border-t border-white/5 space-y-3 text-sm">
-                  <div>
-                    <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground mb-1">Content</div>
-                    <pre className="whitespace-pre-wrap break-words font-mono text-xs bg-background/50 border rounded-lg p-3 max-h-40 overflow-auto">{r.input_full || r.input_preview}</pre>
-                  </div>
-                  <div>
-                    <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground mb-1">Explanation</div>
-                    <p>{r.explanation}</p>
-                  </div>
+
+                <div className="space-y-4 border-t border-border p-3 text-sm sm:p-4">
+                  <Field label="Content">
+                    <pre className="max-h-40 overflow-auto border border-border bg-muted/30 p-3 font-mono text-[0.7rem] leading-relaxed whitespace-pre-wrap break-words">{r.input_full || r.input_preview}</pre>
+                  </Field>
+                  <Field label="Explanation">
+                    <p className="text-sm leading-relaxed break-words">{r.explanation}</p>
+                  </Field>
                   {r.suspicious_phrases?.length > 0 && (
-                    <div>
-                      <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground mb-1">Suspicious phrases</div>
+                    <Field label="Suspicious phrases">
                       <div className="flex flex-wrap gap-1.5">
                         {r.suspicious_phrases.map((p: string, i: number) => (
-                          <span key={i} className="text-xs px-2 py-0.5 rounded bg-destructive/10 text-destructive font-mono">"{p}"</span>
+                          <span key={i} className="border border-border px-2 py-0.5 font-mono text-[0.7rem] break-all">"{p}"</span>
                         ))}
                       </div>
-                    </div>
+                    </Field>
                   )}
                   {r.suggested_actions?.length > 0 && (
-                    <div>
-                      <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground mb-1">Suggested actions</div>
-                      <ul className="list-disc list-inside space-y-0.5">
-                        {r.suggested_actions.map((a: string, i: number) => <li key={i}>{a}</li>)}
+                    <Field label="Suggested actions">
+                      <ul className="space-y-1">
+                        {r.suggested_actions.map((a: string, i: number) => (
+                          <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-sm">
+                            <span className="font-mono text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+                            <span className="break-words">{a}</span>
+                          </li>
+                        ))}
                       </ul>
-                    </div>
+                    </Field>
                   )}
+                  <ScanFeedback scan={r} />
+                  <ScanDefense scan={r} />
                 </div>
               </details>
             ))}
@@ -206,3 +230,90 @@ function HistoryPage() {
     </div>
   );
 }
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="panel-label mb-2 text-muted-foreground">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function ScanFeedback({ scan }: { scan: any }) {
+  const send = useServerFn(submitScanFeedback);
+  const qc = useQueryClient();
+  const [comments, setComments] = useState<string>(scan.feedback_comments ?? "");
+  const [open, setOpen] = useState(false);
+
+  const mut = useMutation({
+    mutationFn: (payload: { is_false_positive: boolean | null; comments?: string }) =>
+      send({ data: { id: scan.id, ...payload } as any }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["scans"] });
+      qc.invalidateQueries({ queryKey: ["stats"] });
+      toast.success("Thanks — feedback recorded");
+      setOpen(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const current = scan.is_false_positive as boolean | null | undefined;
+
+  return (
+    <div className="border border-border p-3">
+      <div className="panel-label text-muted-foreground">Was this verdict correct?</div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => mut.mutate({ is_false_positive: false, comments: comments || undefined })}
+          disabled={mut.isPending}
+          className={`inline-flex min-h-10 items-center gap-1.5 border border-border px-3 font-mono text-[0.65rem] font-bold uppercase tracking-[0.14em] transition-colors glass-hover ${current === false ? "mono-invert" : ""}`}
+        >
+          <ThumbsUp className="h-3.5 w-3.5" /> Correct
+        </button>
+        <button
+          onClick={() => mut.mutate({ is_false_positive: true, comments: comments || undefined })}
+          disabled={mut.isPending}
+          className={`inline-flex min-h-10 items-center gap-1.5 border border-border px-3 font-mono text-[0.65rem] font-bold uppercase tracking-[0.14em] transition-colors glass-hover ${current === true ? "mono-invert" : ""}`}
+        >
+          <ThumbsDown className="h-3.5 w-3.5" /> False positive
+        </button>
+        <button onClick={() => setOpen((v) => !v)} className="font-mono text-[0.65rem] uppercase tracking-[0.14em] underline">
+          {open ? "Hide note" : scan.feedback_comments ? "Edit note" : "Add note"}
+        </button>
+        {current != null && (
+          <button
+            onClick={() => { setComments(""); mut.mutate({ is_false_positive: null }); }}
+            disabled={mut.isPending}
+            className="ml-auto font-mono text-[0.65rem] uppercase tracking-[0.14em] text-muted-foreground underline hover:text-foreground"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <input
+            value={comments}
+            maxLength={1000}
+            onChange={(e) => setComments(e.target.value)}
+            placeholder="What did we get wrong?"
+            aria-label="Feedback note"
+            className="field"
+          />
+          <button
+            onClick={() => mut.mutate({ is_false_positive: current ?? true, comments })}
+            disabled={mut.isPending || !comments.trim()}
+            className="btn-mono"
+          >
+            Save
+          </button>
+        </div>
+      )}
+      {scan.feedback_comments && !open && (
+        <p className="meta mt-2 text-muted-foreground">"{scan.feedback_comments}"</p>
+      )}
+    </div>
+  );
+}
+

@@ -3,17 +3,20 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import jsQR from "jsqr";
-import { analyzeQrPayload } from "@/lib/security.functions";
+import { startQrScan, runQrScan } from "@/lib/security.functions";
 import { getAiConfig } from "@/lib/ai-config";
+import { useScanRealtime } from "@/hooks/use-scan-realtime";
+import { PendingScanCard } from "@/components/pending-scan-card";
 import { toast } from "sonner";
 import { QrCode, Loader2, Upload, ShieldCheck, ShieldAlert, ExternalLink, CheckCircle2 } from "lucide-react";
+import { ThreatGraphBadge, ActiveDefenseTrigger } from "@/components/active-defense-trigger";
 
 export const Route = createFileRoute("/_authenticated/qr-shield")({
   head: () => ({ meta: [{ title: "QR Shield — Sentinel" }] }),
   component: QrPage,
 });
 
-type Result = Awaited<ReturnType<typeof analyzeQrPayload>>;
+type Result = Awaited<ReturnType<typeof runQrScan>>;
 
 async function decodeQr(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
@@ -32,18 +35,31 @@ async function decodeQr(file: File): Promise<string> {
 }
 
 function QrPage() {
-  const fn = useServerFn(analyzeQrPayload);
+  const start = useServerFn(startQrScan);
+  const run = useServerFn(runQrScan);
   const qc = useQueryClient();
   const [payload, setPayload] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const [decoding, setDecoding] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
+  const live = useScanRealtime(pendingId, () => {
+    qc.invalidateQueries({ queryKey: ["scans"] });
+    qc.invalidateQueries({ queryKey: ["stats"] });
+  });
+
   const mut = useMutation({
-    mutationFn: (p: string) => fn({ data: { payload: p, ai: getAiConfig() } as any }),
+    mutationFn: async (p: string) => {
+      const { scan_id } = await start({ data: { payload: p } as any });
+      setPendingId(scan_id);
+      qc.invalidateQueries({ queryKey: ["scans"] });
+      return run({ data: { scan_id, payload: p, ai: getAiConfig() } as any }) as Promise<Result>;
+    },
     onSuccess: (r) => {
       setResult(r);
+      setPendingId(null);
       qc.invalidateQueries({ queryKey: ["scans"] });
       qc.invalidateQueries({ queryKey: ["stats"] });
       toast[r.verdict === "safe" ? "success" : "warning"](`QR verdict: ${r.verdict}`);
@@ -75,40 +91,44 @@ function QrPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2"><QrCode className="h-6 w-6 text-primary" /> QR Code Shield</h1>
-        <p className="text-sm text-muted-foreground">Upload a QR code image — we'll decode it and analyze the destination before you open it.</p>
-      </div>
+    <div className="min-w-0 space-y-5">
+      <header className="border-b border-border pb-5">
+        <div className="panel-label flex items-center gap-2 text-muted-foreground"><QrCode className="h-3.5 w-3.5" /> Optical payload</div>
+        <h1 className="display-page mt-2">QR Shield</h1>
+        <p className="meta mt-2 max-w-2xl text-muted-foreground">Upload a QR code image — we decode it and analyze the destination before you open it.</p>
+      </header>
 
       <div
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f); }}
-        className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${dragOver ? "border-primary bg-primary/5" : "border-border bg-card"}`}
+        className={`scan-bay border-dashed p-6 text-center sm:p-10 ${dragOver ? "scan-bay-active" : ""}`}
       >
         {preview ? (
-          <img src={preview} alt="QR" className="max-h-56 mx-auto rounded-lg mb-4" />
+          <img src={preview} alt="Uploaded QR code" className="mx-auto mb-5 max-h-56 border border-border object-contain" />
         ) : (
-          <QrCode className="h-14 w-14 mx-auto text-muted-foreground mb-3" />
+          <QrCode className="mx-auto mb-4 h-14 w-14 text-muted-foreground" />
         )}
-        <label className="inline-flex items-center gap-2 cursor-pointer rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90">
+        <label className="btn-mono cursor-pointer">
           <Upload className="h-4 w-4" /> {decoding ? "Decoding…" : "Upload QR image"}
-          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
         </label>
-        <p className="mt-3 text-xs text-muted-foreground">PNG, JPG, WEBP up to 10MB. Files are processed in your browser.</p>
+        <p className="meta mt-4 text-muted-foreground">PNG · JPG · WEBP up to 10MB — decoded in your browser.</p>
       </div>
 
-      <div className="rounded-2xl border bg-card p-4 space-y-2">
-        <label className="text-xs font-medium text-muted-foreground">Decoded payload (editable)</label>
-        <div className="flex gap-2">
-          <input value={payload ?? ""} onChange={(e) => setPayload(e.target.value)} placeholder="Or paste a QR payload manually…" className="flex-1 rounded-md border bg-background px-3 py-2 text-sm font-mono outline-none focus:ring-2 focus:ring-ring" />
-          <button onClick={analyzeManual} disabled={mut.isPending || !payload?.trim()} className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-2">
+      <div className="panel">
+        <div className="border-b border-border px-4 py-2">
+          <span className="panel-label text-muted-foreground">Decoded payload (editable)</span>
+        </div>
+        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <input value={payload ?? ""} onChange={(e) => setPayload(e.target.value)} aria-label="QR payload" placeholder="Or paste a QR payload manually…" className="field" />
+          <button onClick={analyzeManual} disabled={mut.isPending || !payload?.trim()} className="btn-mono">
             {mut.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Analyze
           </button>
         </div>
       </div>
 
+      {pendingId && !result && <PendingScanCard scanId={pendingId} label={payload ?? "QR payload"} live={live} />}
       {result && <QrResult r={result} />}
     </div>
   );
@@ -117,56 +137,63 @@ function QrPage() {
 function QrResult({ r }: { r: Result }) {
   const bad = r.verdict !== "safe";
   return (
-    <div className="rounded-2xl border bg-card overflow-hidden animate-in fade-in-50 slide-in-from-bottom-2 duration-500">
-      <div className={`p-6 border-b ${bad ? "bg-destructive/5 border-destructive/20" : "bg-success/5 border-success/20"}`}>
-        <div className="flex items-start gap-4">
-          <div className={`h-12 w-12 rounded-xl grid place-items-center ${bad ? "bg-destructive text-destructive-foreground" : "bg-success text-success-foreground"}`}>
-            {bad ? <ShieldAlert className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-2xl font-bold capitalize">{r.verdict}</div>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              <span className="px-2 py-1 rounded-full bg-background border">Type: {r.payload_type}</span>
-              <span className="px-2 py-1 rounded-full bg-background border">Risk: {r.risk_level}</span>
-              <span className="px-2 py-1 rounded-full bg-background border">{r.confidence}% confidence</span>
-            </div>
+    <div className="panel min-w-0 animate-in fade-in-50 duration-300">
+      <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 border-b border-border p-4 sm:p-6 ${bad ? "verdict-bad" : "verdict-good"}`}>
+        <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-md border ${bad ? "status-danger" : "status-safe"}`}>
+          {bad ? <ShieldAlert className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+        </div>
+        <div className="min-w-0">
+          <div className="text-2xl font-black uppercase tracking-tighter sm:text-3xl">{r.verdict}</div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <span className={bad ? "status-token status-danger" : "status-token"}>{r.payload_type}</span>
+            <span className={bad ? "status-token status-danger" : "status-token"}>[{String(r.risk_level).toUpperCase()}]</span>
+            <span className={bad ? "status-token status-danger" : "status-token"}>{r.confidence}% conf</span>
           </div>
         </div>
       </div>
 
-      <div className="p-6 space-y-5 text-sm">
-        <div>
-          <h4 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">Destination</h4>
-          <div className="rounded-lg bg-muted p-3 font-mono text-xs break-all">{r.payload}</div>
+      <div className="space-y-5 p-4 sm:p-6">
+        <ThreatGraphBadge verdict={r as any} />
+        <ActiveDefenseTrigger verdict={r as any} />
+        <div className="min-w-0">
+          <h4 className="panel-label mb-2 text-muted-foreground">Destination</h4>
+          <div className="border border-border bg-muted/30 p-3 font-mono text-xs break-all">{r.payload}</div>
           {r.is_url && r.url_info && (
-            <div className="mt-3 grid sm:grid-cols-3 gap-2 text-xs">
-              <div className="rounded-md border p-2"><div className="text-muted-foreground">Domain</div><div className="font-medium truncate">{r.url_info.domain}</div></div>
-              <div className="rounded-md border p-2"><div className="text-muted-foreground">Age</div><div className="font-medium">{r.url_info.ageDays != null ? `${r.url_info.ageDays} days` : "Unknown"}</div></div>
-              <div className="rounded-md border p-2"><div className="text-muted-foreground">HTTPS</div><div className={`font-medium ${r.url_info.https ? "text-success" : "text-destructive"}`}>{r.url_info.https ? "Yes" : "No"}</div></div>
+            <div className="mt-3 grid grid-cols-1 border border-border sm:grid-cols-3">
+              <Cell label="Domain" value={r.url_info.domain} />
+              <Cell label="Age" value={r.url_info.ageDays != null ? `${r.url_info.ageDays} days` : "Unknown"} />
+              <Cell label="HTTPS" value={r.url_info.https ? "Yes" : "No"} />
             </div>
           )}
         </div>
 
-        <div>
-          <h4 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">Explanation</h4>
-          <p className="leading-relaxed">{r.explanation}</p>
+        <div className="min-w-0">
+          <h4 className="panel-label mb-2 text-muted-foreground">Explanation</h4>
+          <p className="text-sm leading-relaxed break-words">{r.explanation}</p>
         </div>
 
         {r.red_flags.length > 0 && (
-          <div>
-            <h4 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">Red Flags</h4>
-            <div className="flex flex-wrap gap-2">{r.red_flags.map((x: string, i: number) => <span key={i} className="px-2 py-1 rounded-md bg-destructive/10 text-destructive text-xs">{x}</span>)}</div>
+          <div className="min-w-0">
+            <h4 className="panel-label mb-2 text-muted-foreground">Red flags</h4>
+            <div className="flex flex-wrap gap-1.5">{r.red_flags.map((x: string, i: number) => <span key={i} className="status-token-solid">{x}</span>)}</div>
           </div>
         )}
         {r.recommendations.length > 0 && (
-          <div>
-            <h4 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">Recommendations</h4>
-            <ul className="space-y-1.5">{r.recommendations.map((x: string, i: number) => <li key={i} className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-primary mt-0.5 shrink-0" />{x}</li>)}</ul>
+          <div className="min-w-0">
+            <h4 className="panel-label mb-2 text-muted-foreground">Recommendations</h4>
+            <ul className="space-y-1.5">
+              {r.recommendations.map((x: string, i: number) => (
+                <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-sm">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span className="break-words">{x}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
         {r.is_url && !bad && (
-          <a href={r.payload} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+          <a href={r.payload} target="_blank" rel="noopener noreferrer" className="btn-mono-ghost">
             <ExternalLink className="h-4 w-4" /> Open URL (only if you trust it)
           </a>
         )}
@@ -174,3 +201,13 @@ function QrResult({ r }: { r: Result }) {
     </div>
   );
 }
+
+function Cell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 border-b border-r border-border p-3 last:border-r-0 sm:border-b-0">
+      <div className="panel-label text-muted-foreground">{label}</div>
+      <div className="mt-1.5 truncate font-mono text-xs font-bold">{value}</div>
+    </div>
+  );
+}
+

@@ -102,148 +102,141 @@ function ApiKeysPage() {
   const activeMode = enabled && apiKey.trim() ? "groq" : "lovable";
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <KeyRound className="h-6 w-6 text-primary" /> AI Provider
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Sentinel runs on Lovable AI by default. Add a Groq API key and enable Groq mode to route every AI call — scans, chat, URL, QR, and attachments — through Groq instead. Useful when running the app locally without Lovable AI access.
+    <div className="min-w-0 max-w-3xl space-y-5">
+      <header className="border-b border-border pb-5">
+        <div className="panel-label flex items-center gap-2 text-muted-foreground"><KeyRound className="h-3.5 w-3.5" /> Inference routing</div>
+        <h1 className="display-page mt-2">AI Provider</h1>
+        <p className="meta mt-2 max-w-2xl leading-relaxed text-muted-foreground">
+          Sentinel runs on Lovable AI by default. Add a Groq key and enable Groq mode to route every AI call — scans, chat, URL, QR, attachments — through Groq instead.
         </p>
-      </div>
+      </header>
 
       {/* Current mode */}
-      <div className="glass rounded-2xl p-5 border border-white/10">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className={`h-10 w-10 rounded-xl grid place-items-center ${activeMode === "groq" ? "bg-chart-5/20 text-chart-5" : "bg-primary/20 text-primary"}`}>
-              {activeMode === "groq" ? <Sparkles className="h-5 w-5" /> : <Cloud className="h-5 w-5" />}
-            </div>
-            <div>
-              <div className="text-xs uppercase tracking-wide text-muted-foreground">Active provider</div>
-              <div className="font-semibold">
-                {activeMode === "groq" ? "Groq" : "Lovable AI"}
-                <span className="ml-2 text-xs text-muted-foreground font-normal">
-                  {activeMode === "groq" ? model : "google/gemini-3-flash-preview"}
-                </span>
-              </div>
-            </div>
-          </div>
-          <span className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-            {activeMode === "groq" ? "Groq mode ON" : "Default"}
-          </span>
+      <section className="panel">
+        <div className="border-b border-border px-4 py-2">
+          <span className="panel-label text-muted-foreground">Active provider</span>
         </div>
-      </div>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4">
+          <div className="grid h-10 w-10 shrink-0 place-items-center border border-border">
+            {activeMode === "groq" ? <Sparkles className="h-5 w-5" /> : <Cloud className="h-5 w-5" />}
+          </div>
+          <div className="min-w-0">
+            <div className="font-mono text-sm font-bold uppercase tracking-[0.12em]">{activeMode === "groq" ? "Groq" : "Lovable AI"}</div>
+            <div className="meta mt-1 truncate text-muted-foreground">{activeMode === "groq" ? model : "google/gemini-3-flash-preview"}</div>
+          </div>
+          <span className={activeMode === "groq" ? "status-token-solid" : "status-token"}>{activeMode === "groq" ? "[GROQ ON]" : "[DEFAULT]"}</span>
+        </div>
+      </section>
 
       {/* Groq settings */}
-      <div className="glass rounded-2xl p-5 border border-white/10 space-y-5">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="font-semibold flex items-center gap-2"><Sparkles className="h-4 w-4 text-chart-5" /> Groq mode</div>
-            <p className="text-xs text-muted-foreground mt-1 max-w-md">
-              When enabled, every AI request in the app uses your Groq API key and selected model. Your key is stored only in this browser (localStorage) and never sent to Sentinel's database.
-            </p>
+      <section className="panel">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-4 py-3">
+          <div className="min-w-0">
+            <div className="panel-label">Groq mode</div>
+            <p className="meta mt-1.5 text-muted-foreground">Key stored in this browser only — never sent to Sentinel's database.</p>
           </div>
           <button
             onClick={() => {
               if (!apiKey.trim() && !enabled) return toast.error("Add your Groq API key first");
               setEnabled((v) => !v);
             }}
-            className={`relative h-7 w-12 rounded-full transition ${enabled ? "bg-chart-5" : "bg-muted"}`}
             aria-pressed={enabled}
+            aria-label="Toggle Groq mode"
+            className={`h-11 w-24 shrink-0 border border-border font-mono text-[0.65rem] font-bold uppercase tracking-[0.16em] transition-colors ${enabled ? "mono-invert" : "bg-background text-foreground"}`}
           >
-            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0.5"}`} />
+            {enabled ? "ON" : "OFF"}
           </button>
         </div>
 
-        <div className="space-y-2">
-          <label className="text-xs font-medium text-muted-foreground">Groq API key</label>
-          <div className="flex gap-2">
-            <div className="flex-1 relative">
+        <div className="space-y-5 p-4">
+          <div className="min-w-0">
+            <label htmlFor="groq-key" className="panel-label text-muted-foreground">Groq API key</label>
+            <div className="relative mt-2">
               <input
+                id="groq-key"
                 type={showKey ? "text" : "password"}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="gsk_..."
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-md border bg-card px-3 py-2.5 pr-10 text-sm font-mono outline-none focus:ring-2 focus:ring-ring"
+                className="field pr-12"
               />
-              <button type="button" onClick={() => setShowKey((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => setShowKey((v) => !v)} aria-label={showKey ? "Hide key" : "Show key"} className="no-min-target absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center">
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            <div className="meta mt-2 flex flex-wrap items-center gap-1 text-muted-foreground">
+              Get a key at
+              <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">
+                console.groq.com/keys <ExternalLink className="h-3 w-3" />
+              </a>
+              — free tier available.
+            </div>
           </div>
-          <div className="text-xs text-muted-foreground flex items-center gap-1 flex-wrap">
-            Get a key from
-            <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">
-              console.groq.com/keys <ExternalLink className="h-3 w-3" />
-            </a>
-            — free tier available.
-          </div>
-        </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-muted-foreground">Model</label>
-            <button
-              onClick={fetchModels}
-              disabled={loadingModels || !apiKey.trim()}
-              className="text-xs inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border hover:bg-muted disabled:opacity-50"
-            >
-              {loadingModels ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-              Refresh model list
-            </button>
+          <div className="min-w-0">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <label htmlFor="groq-model" className="panel-label text-muted-foreground">Model</label>
+              <button
+                onClick={fetchModels}
+                disabled={loadingModels || !apiKey.trim()}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 border border-border px-2.5 font-mono text-[0.65rem] font-bold uppercase tracking-[0.14em] glass-hover disabled:opacity-45"
+              >
+                {loadingModels ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                Refresh
+              </button>
+            </div>
+            <select id="groq-model" value={model} onChange={(e) => setModel(e.target.value)} className="field mt-2">
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id}{m.context_window ? ` — ${(m.context_window / 1000).toFixed(0)}K ctx` : ""}
+                </option>
+              ))}
+            </select>
+            <p className="meta mt-2 text-muted-foreground">Any model in your Groq playground works here.</p>
           </div>
-          <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className="w-full rounded-md border bg-card px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
-          >
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.id}{m.context_window ? ` — ${(m.context_window / 1000).toFixed(0)}K ctx` : ""}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-muted-foreground">Any model available in your Groq playground works here.</p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={test}
-            disabled={testing || !apiKey.trim()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm hover:opacity-90 disabled:opacity-50"
-          >
-            {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-            Test connection
-          </button>
-          {apiKey && (
-            <button
-              onClick={() => { setApiKey(""); setEnabled(false); setTestResult(null); toast.success("Cleared"); }}
-              className="text-sm text-muted-foreground hover:text-destructive"
-            >
-              Clear key
+          <div className="flex flex-wrap items-center gap-3">
+            <button onClick={test} disabled={testing || !apiKey.trim()} className="btn-mono">
+              {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              Test connection
             </button>
+            {apiKey && (
+              <button
+                onClick={() => { setApiKey(""); setEnabled(false); setTestResult(null); toast.success("Cleared"); }}
+                className="font-mono text-[0.65rem] uppercase tracking-[0.16em] underline"
+              >
+                Clear key
+              </button>
+            )}
+          </div>
+
+          {testResult && (
+            <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-2 p-3 ${testResult.ok ? "border-foreground mono-invert" : "border-border"}`}>
+              {testResult.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
+              <span className="meta break-all">{testResult.msg}</span>
+            </div>
           )}
         </div>
+      </section>
 
-        {testResult && (
-          <div className={`rounded-lg border px-3 py-2.5 text-xs flex items-start gap-2 ${testResult.ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-destructive/30 bg-destructive/10 text-destructive"}`}>
-            {testResult.ok ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <XCircle className="h-4 w-4 shrink-0 mt-0.5" />}
-            <span className="break-all">{testResult.msg}</span>
-          </div>
-        )}
-      </div>
-
-      <div className="text-xs text-muted-foreground glass rounded-xl p-4 border border-white/10">
-        <div className="font-medium text-foreground mb-1">How it works</div>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Groq mode is off by default. The app uses Lovable AI Gateway.</li>
-          <li>Toggle Groq mode on to route <em>every</em> AI call (chat, scans, URL, QR, files) through your Groq key.</li>
-          <li>Your key stays in this browser only. Turning it off restores Lovable AI instantly.</li>
+      <section className="panel p-4">
+        <div className="panel-label">How it works</div>
+        <ul className="mt-3 space-y-2">
+          {[
+            "Groq mode is off by default — the app uses the Lovable AI Gateway.",
+            "Toggle Groq mode on to route every AI call (chat, scans, URL, QR, files) through your Groq key.",
+            "Your key stays in this browser only. Turning it off restores Lovable AI instantly.",
+          ].map((t, i) => (
+            <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-xs">
+              <span className="font-mono text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+              <span className="break-words">{t}</span>
+            </li>
+          ))}
         </ul>
-      </div>
+      </section>
     </div>
   );
 }
+

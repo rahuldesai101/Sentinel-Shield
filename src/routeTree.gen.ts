@@ -14,6 +14,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as AuthenticatedVoiceScanRouteImport } from './routes/_authenticated/voice-scan'
 import { Route as AuthenticatedUrlScanRouteImport } from './routes/_authenticated/url-scan'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedScanRouteImport } from './routes/_authenticated/scan'
@@ -23,6 +24,8 @@ import { Route as AuthenticatedFileScanRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedApiKeysRouteImport } from './routes/_authenticated/api-keys'
+import { Route as AuthenticatedAdminSimulationsRouteImport } from './routes/_authenticated/admin/simulations'
+import { Route as ApiPublicCanaryTokenRouteImport } from './routes/api/public/canary/$token'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -47,6 +50,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedVoiceScanRoute = AuthenticatedVoiceScanRouteImport.update({
+  id: '/voice-scan',
+  path: '/voice-scan',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedUrlScanRoute = AuthenticatedUrlScanRouteImport.update({
   id: '/url-scan',
@@ -93,6 +101,17 @@ const AuthenticatedApiKeysRoute = AuthenticatedApiKeysRouteImport.update({
   path: '/api-keys',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminSimulationsRoute =
+  AuthenticatedAdminSimulationsRouteImport.update({
+    id: '/admin/simulations',
+    path: '/admin/simulations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const ApiPublicCanaryTokenRoute = ApiPublicCanaryTokenRouteImport.update({
+  id: '/api/public/canary/$token',
+  path: '/api/public/canary/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -107,7 +126,10 @@ export interface FileRoutesByFullPath {
   '/scan': typeof AuthenticatedScanRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/url-scan': typeof AuthenticatedUrlScanRoute
+  '/voice-scan': typeof AuthenticatedVoiceScanRoute
   '/api/chat': typeof ApiChatRoute
+  '/admin/simulations': typeof AuthenticatedAdminSimulationsRoute
+  '/api/public/canary/$token': typeof ApiPublicCanaryTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -122,7 +144,10 @@ export interface FileRoutesByTo {
   '/scan': typeof AuthenticatedScanRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/url-scan': typeof AuthenticatedUrlScanRoute
+  '/voice-scan': typeof AuthenticatedVoiceScanRoute
   '/api/chat': typeof ApiChatRoute
+  '/admin/simulations': typeof AuthenticatedAdminSimulationsRoute
+  '/api/public/canary/$token': typeof ApiPublicCanaryTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -139,7 +164,10 @@ export interface FileRoutesById {
   '/_authenticated/scan': typeof AuthenticatedScanRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/url-scan': typeof AuthenticatedUrlScanRoute
+  '/_authenticated/voice-scan': typeof AuthenticatedVoiceScanRoute
   '/api/chat': typeof ApiChatRoute
+  '/_authenticated/admin/simulations': typeof AuthenticatedAdminSimulationsRoute
+  '/api/public/canary/$token': typeof ApiPublicCanaryTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -156,7 +184,10 @@ export interface FileRouteTypes {
     | '/scan'
     | '/settings'
     | '/url-scan'
+    | '/voice-scan'
     | '/api/chat'
+    | '/admin/simulations'
+    | '/api/public/canary/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -171,7 +202,10 @@ export interface FileRouteTypes {
     | '/scan'
     | '/settings'
     | '/url-scan'
+    | '/voice-scan'
     | '/api/chat'
+    | '/admin/simulations'
+    | '/api/public/canary/$token'
   id:
     | '__root__'
     | '/'
@@ -187,7 +221,10 @@ export interface FileRouteTypes {
     | '/_authenticated/scan'
     | '/_authenticated/settings'
     | '/_authenticated/url-scan'
+    | '/_authenticated/voice-scan'
     | '/api/chat'
+    | '/_authenticated/admin/simulations'
+    | '/api/public/canary/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -196,6 +233,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiPublicCanaryTokenRoute: typeof ApiPublicCanaryTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -234,6 +272,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/voice-scan': {
+      id: '/_authenticated/voice-scan'
+      path: '/voice-scan'
+      fullPath: '/voice-scan'
+      preLoaderRoute: typeof AuthenticatedVoiceScanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/url-scan': {
       id: '/_authenticated/url-scan'
@@ -298,6 +343,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedApiKeysRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/simulations': {
+      id: '/_authenticated/admin/simulations'
+      path: '/admin/simulations'
+      fullPath: '/admin/simulations'
+      preLoaderRoute: typeof AuthenticatedAdminSimulationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/canary/$token': {
+      id: '/api/public/canary/$token'
+      path: '/api/public/canary/$token'
+      fullPath: '/api/public/canary/$token'
+      preLoaderRoute: typeof ApiPublicCanaryTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -311,6 +370,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedScanRoute: typeof AuthenticatedScanRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUrlScanRoute: typeof AuthenticatedUrlScanRoute
+  AuthenticatedVoiceScanRoute: typeof AuthenticatedVoiceScanRoute
+  AuthenticatedAdminSimulationsRoute: typeof AuthenticatedAdminSimulationsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -323,6 +384,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedScanRoute: AuthenticatedScanRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUrlScanRoute: AuthenticatedUrlScanRoute,
+  AuthenticatedVoiceScanRoute: AuthenticatedVoiceScanRoute,
+  AuthenticatedAdminSimulationsRoute: AuthenticatedAdminSimulationsRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -334,6 +397,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiPublicCanaryTokenRoute: ApiPublicCanaryTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

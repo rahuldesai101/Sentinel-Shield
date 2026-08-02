@@ -37,45 +37,51 @@ function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-sm text-muted-foreground">Manage your account and preferences.</p>
-      </div>
+    <div className="min-w-0 max-w-2xl space-y-5">
+      <header className="border-b-2 border-border pb-5">
+        <div className="panel-label text-muted-foreground">Account</div>
+        <h1 className="display-page mt-2">Settings</h1>
+        <p className="meta mt-2 text-muted-foreground">Manage your account and preferences.</p>
+      </header>
 
-      <form onSubmit={saveProfile} className="rounded-2xl border bg-card p-6 space-y-4">
-        <h2 className="font-semibold">Profile</h2>
-        <div>
-          <label className="text-xs font-medium">Email</label>
-          <input value={user.email ?? ""} disabled className="mt-1 w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+      <form onSubmit={saveProfile} className="panel">
+        <div className="border-b-2 border-border px-4 py-2"><h2 className="panel-label">Profile</h2></div>
+        <div className="space-y-4 p-4">
+          <div className="min-w-0">
+            <label htmlFor="email" className="panel-label text-muted-foreground">Email</label>
+            <input id="email" value={user.email ?? ""} disabled className="field mt-2 bg-muted/40 text-muted-foreground" />
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="fullname" className="panel-label text-muted-foreground">Full name</label>
+            <input id="fullname" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field mt-2" />
+          </div>
+          <button type="submit" disabled={saving} className="btn-mono">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save profile
+          </button>
         </div>
-        <div>
-          <label className="text-xs font-medium">Full name</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-        </div>
-        <button type="submit" disabled={saving} className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 inline-flex items-center gap-2">
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save profile
-        </button>
       </form>
 
-      <form onSubmit={changePassword} className="rounded-2xl border bg-card p-6 space-y-4">
-        <h2 className="font-semibold">Change password</h2>
-        <div>
-          <label className="text-xs font-medium">New password</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+      <form onSubmit={changePassword} className="panel">
+        <div className="border-b-2 border-border px-4 py-2"><h2 className="panel-label">Change password</h2></div>
+        <div className="space-y-4 p-4">
+          <div className="min-w-0">
+            <label htmlFor="newpass" className="panel-label text-muted-foreground">New password</label>
+            <input id="newpass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} className="field mt-2" />
+          </div>
+          <button type="submit" disabled={changing || !password} className="btn-mono">
+            {changing && <Loader2 className="h-4 w-4 animate-spin" />} Update password
+          </button>
         </div>
-        <button type="submit" disabled={changing || !password} className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 inline-flex items-center gap-2">
-          {changing && <Loader2 className="h-4 w-4 animate-spin" />} Update password
-        </button>
       </form>
 
-      <div className="rounded-2xl border bg-card p-6">
-        <h2 className="font-semibold">About Sentinel</h2>
-        <p className="text-sm text-muted-foreground mt-2">
+      <section className="panel">
+        <div className="border-b-2 border-border px-4 py-2"><h2 className="panel-label">About Sentinel</h2></div>
+        <p className="p-4 text-sm leading-relaxed break-words">
           Sentinel uses advanced AI to detect over 20 categories of spam, scams, phishing, and fraudulent content.
           Every scan is private to your account.
         </p>
-      </div>
+      </section>
     </div>
   );
 }
+

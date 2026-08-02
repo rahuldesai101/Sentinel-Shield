@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Shield } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import sentinelLogo from "@/assets/sentinel-logo.png.asset.json";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [{ title: "Reset password — Sentinel" }] }),
@@ -28,7 +29,7 @@ function ResetPassword() {
     <div className="min-h-screen grid place-items-center p-6 bg-background">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4">
         <div className="flex items-center gap-2 font-semibold justify-center">
-          <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground grid place-items-center"><Shield className="h-5 w-5" /></div>
+          <img src={sentinelLogo.url} alt="Sentinel logo" className="h-9 w-9 object-contain" />
           Sentinel
         </div>
         <h1 className="text-xl font-bold text-center">Set a new password</h1>

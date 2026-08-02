@@ -4,7 +4,8 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
-import { Shield, Mail, Lock, Loader2 } from "lucide-react";
+import { Mail, Lock, Loader2 } from "lucide-react";
+import sentinelLogo from "@/assets/sentinel-logo.png.asset.json";
 
 const searchSchema = z.object({
   mode: z.enum(["signin", "signup", "forgot"]).optional(),
@@ -82,7 +83,7 @@ function AuthPage() {
     <div className="min-h-screen grid md:grid-cols-2 bg-background">
       <div className="hidden md:flex flex-col justify-between p-10 bg-gradient-to-br from-primary/10 via-background to-accent/20 border-r">
         <Link to="/" className="flex items-center gap-2 font-semibold">
-          <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground grid place-items-center"><Shield className="h-5 w-5" /></div>
+          <img src={sentinelLogo.url} alt="Sentinel logo" className="h-9 w-9 object-contain" />
           Sentinel
         </Link>
         <div>
@@ -96,7 +97,7 @@ function AuthPage() {
         <div className="w-full max-w-sm">
           <div className="md:hidden mb-8">
             <Link to="/" className="flex items-center gap-2 font-semibold">
-              <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground grid place-items-center"><Shield className="h-4 w-4" /></div>
+              <img src={sentinelLogo.url} alt="Sentinel logo" className="h-8 w-8 object-contain" />
               Sentinel
             </Link>
           </div>

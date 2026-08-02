@@ -25,6 +25,20 @@ export function isAlertLevel(risk: string | null | undefined) {
   return !!risk && ALERT_LEVELS.has(String(risk).toLowerCase());
 }
 
+/** Strips markdown syntax so native notifications never show raw `**`/`#`/`-` tokens. */
+export function stripMarkdown(input: string): string {
+  return input
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/(\*\*|__|\*|_|~~)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Fires a browser notification when the tab is not focused; falls back silently.
  */
@@ -33,11 +47,17 @@ export function firePushNotification(scan: Pick<ScanRow, "category" | "risk_leve
   if (!("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
   try {
-    const title = `⚠️ ${String(scan.risk_level).toUpperCase()} risk — ${scan.category}`;
-    const body = scan.input_preview?.slice(0, 140) || "Sentinel detected a suspicious scan.";
+    const level = String(scan.risk_level).toUpperCase();
+    const title = `[SENTINEL ALERT] ${level} risk detected`;
+    const summary = stripMarkdown(scan.input_preview ?? "");
+    const body = [
+      `Category: ${stripMarkdown(String(scan.category ?? "Unclassified"))}`,
+      summary ? `Content: ${summary.slice(0, 140)}` : "Sentinel detected a suspicious scan.",
+    ].join("\n");
     new Notification(title, { body, tag: "sentinel-alert", icon: "/favicon.ico" });
   } catch {}
 }
+
 
 export function useNotificationPermission() {
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(

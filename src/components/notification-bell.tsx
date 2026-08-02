@@ -1,14 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, BellRing, ShieldAlert, X } from "lucide-react";
+import { AlertOctagon, AlertTriangle, Bell, BellRing, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useAlerts, useNotificationPermission } from "@/hooks/use-alerts";
 
-const RISK_STYLES: Record<string, string> = {
-  medium: "bg-warning/10 text-warning border-warning/30",
-  high: "bg-destructive/10 text-destructive border-destructive/30",
-  critical: "bg-destructive text-destructive-foreground border-destructive",
+const RISK_TONE: Record<string, { badge: string; rail: string; icon: typeof AlertOctagon }> = {
+  CRITICAL: {
+    badge: "border-[color-mix(in_oklab,var(--destructive)_65%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_18%,transparent)] text-[var(--destructive)] shadow-[0_0_16px_-4px_color-mix(in_oklab,var(--destructive)_70%,transparent)]",
+    rail: "border-l-[var(--destructive)]",
+    icon: AlertOctagon,
+  },
+  HIGH: {
+    badge: "border-[color-mix(in_oklab,var(--warning)_65%,transparent)] bg-[color-mix(in_oklab,var(--warning)_16%,transparent)] text-[var(--warning)]",
+    rail: "border-l-[var(--warning)]",
+    icon: AlertTriangle,
+  },
+  MEDIUM: {
+    badge: "border-[color-mix(in_oklab,var(--warning)_45%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] text-[var(--warning)]",
+    rail: "border-l-[color-mix(in_oklab,var(--warning)_60%,transparent)]",
+    icon: AlertTriangle,
+  },
+  DEFAULT: {
+    badge: "border-[color-mix(in_oklab,var(--success)_55%,transparent)] bg-[color-mix(in_oklab,var(--success)_12%,transparent)] text-[var(--success)]",
+    rail: "border-l-[var(--success)]",
+    icon: ShieldCheck,
+  },
 };
+
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -33,81 +51,71 @@ export function NotificationBell() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={`Notifications${hasUnread ? ` (${unreadCount} unread)` : ""}`}
-        className="relative h-9 w-9 grid place-items-center rounded-lg hover:bg-muted transition"
+        className={`relative grid h-11 w-11 place-items-center border border-border transition-colors glass-hover lg:h-9 lg:w-9 ${hasUnread ? "mono-invert" : ""}`}
       >
-        {hasUnread ? <BellRing className="h-4.5 w-4.5 text-primary" /> : <Bell className="h-4 w-4" />}
+        {hasUnread ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
         {hasUnread && (
-          <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold grid place-items-center">
+          <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center border border-border bg-background px-1 font-mono text-[9px] font-bold text-foreground">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border bg-popover shadow-xl z-50 overflow-hidden">
-          <div className="flex items-center justify-between p-3 border-b bg-card/50">
-            <div>
-              <div className="text-sm font-semibold flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-primary" /> High-risk alerts
-              </div>
-              <div className="text-xs text-muted-foreground">Medium risk and above</div>
+        <div className="fixed inset-x-2 top-16 z-50 max-w-[calc(100vw-1rem)] border border-border bg-[rgba(13,15,20,0.95)] backdrop-blur-md shadow-[0_24px_60px_-24px_rgba(0,0,0,0.9)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="panel-label flex items-center gap-2"><ShieldAlert className="h-3.5 w-3.5 text-[var(--destructive)]" /> High-risk alerts</div>
+              <div className="meta mt-1 text-muted-foreground">Medium risk and above</div>
             </div>
             {hasUnread && (
-              <button onClick={markAllRead} className="text-xs text-primary hover:underline">
-                Mark all read
-              </button>
+              <button onClick={markAllRead} className="shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.14em] underline">Mark all read</button>
             )}
           </div>
 
           {"Notification" in globalThis && permission === "default" && !asked && (
-            <div className="p-3 border-b bg-primary/5 text-xs">
-              <div className="font-medium">Enable browser alerts</div>
-              <p className="text-muted-foreground mt-0.5">Get notified even when Sentinel isn't focused.</p>
-              <button
-                onClick={() => void request()}
-                className="mt-2 text-xs px-3 py-1.5 rounded-md bg-primary text-primary-foreground hover:opacity-90"
-              >
-                Enable notifications
-              </button>
+            <div className="border-b border-border p-3">
+              <div className="panel-label">Enable browser alerts</div>
+              <p className="meta mt-1.5 text-muted-foreground">Get notified even when Sentinel isn't focused.</p>
+              <button onClick={() => void request()} className="btn-mono mt-2.5 w-full">Enable notifications</button>
             </div>
           )}
 
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-[60vh] overflow-y-auto sm:max-h-96">
             {items.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                <Bell className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                No high-risk alerts.
+              <div className="p-10 text-center">
+                <Bell className="mx-auto mb-3 h-7 w-7 text-muted-foreground" />
+                <span className="meta text-muted-foreground">No high-risk alerts.</span>
               </div>
             ) : (
-              <ul className="divide-y">
+              <ul>
                 {items.map((a) => {
-                  const risk = String(a.risk_level).toLowerCase();
-                  const cls = RISK_STYLES[risk] || RISK_STYLES.medium;
+                  const risk = String(a.risk_level).toUpperCase();
+                  const tone = RISK_TONE[risk] ?? RISK_TONE.DEFAULT;
+                  const Icon = tone.icon;
                   return (
-                    <li key={a.id} className="p-3 hover:bg-muted/50 group">
-                      <div className="flex items-start gap-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded border ${cls}`}>
-                              {risk}
-                            </span>
-                            <span className="text-sm font-medium truncate">{a.category}</span>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                            {a.input_preview}
-                          </p>
-                          <div className="mt-1 text-[11px] text-muted-foreground">
-                            {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}
-                          </div>
+                    <li key={a.id} className={`group grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border p-3 last:border-b-0 border-l-2 ${tone.rail}`}>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[0.6rem] font-bold uppercase tracking-[0.14em] ${tone.badge}`}>
+                            <Icon className="h-3 w-3" /> {risk}
+                          </span>
+                          <span className="truncate font-mono text-[0.7rem] font-bold uppercase tracking-[0.1em]">{a.category}</span>
                         </div>
-                        <button
-                          onClick={() => markRead(a.id)}
-                          className="opacity-0 group-hover:opacity-100 transition p-1 rounded hover:bg-muted"
-                          aria-label="Dismiss"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                        <p className="mt-1.5 line-clamp-2 text-[0.78rem] leading-relaxed text-foreground/80">{a.input_preview}</p>
+                        <div className="mt-1.5">
+                          <span className="inline-block border border-border/60 bg-muted/30 px-1.5 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground">
+                            {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}
+                          </span>
+                        </div>
                       </div>
+                      <button
+                        onClick={() => markRead(a.id)}
+                        className="no-min-target grid h-7 w-7 shrink-0 place-items-center border border-border glass-hover"
+                        aria-label="Dismiss"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
                     </li>
                   );
                 })}
@@ -115,11 +123,12 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="p-2 border-t bg-card/50">
+
+          <div className="border-t border-border">
             <Link
               to="/history"
               onClick={() => setOpen(false)}
-              className="block text-center text-xs text-primary hover:underline py-1.5"
+              className="block py-3 text-center font-mono text-[0.65rem] font-bold uppercase tracking-[0.16em] glass-hover"
             >
               View all in history →
             </Link>
@@ -129,3 +138,4 @@ export function NotificationBell() {
     </div>
   );
 }
+
