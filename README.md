@@ -1,71 +1,181 @@
 # 🛡️ Sentinel-Shield
 
 > **Stop scams before they land in your inbox.**  
-> AI-powered detection for phishing, fraud, and every kind of spam.
+> *Active Threat Intelligence, Synthetic Counter-Offensives & Decoupled Fraud Detection System*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built with Lovable](https://img.shields.io/badge/Built_with-Lovable-ff69b4.svg)](https://lovable.dev)
-[![React](https://img.shields.io/badge/React-18.x-61dafb.svg?logo=react&logoColor=white)](https://reactjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-5.x-646CFF.svg?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.x-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![shadcn/ui](https://img.shields.io/badge/UI-shadcn%2Fui-000000.svg?logo=shadcnui&logoColor=white)](https://ui.shadcn.com/)
-[![GitHub issues](https://img.shields.io/github/issues/rahuldesai101/Sentinel-Shield?style=flat&logo=github)](https://github.com/rahuldesai101/Sentinel-Shield/issues)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat&logo=github)](https://github.com/rahuldesai101/Sentinel-Shield/pulls)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](#)
+![License: MIT](https://img.shields.io/badge/License-MIT-000000.svg?style=for-the-badge)
+![React](https://img.shields.io/badge/React_19-000000?style=for-the-badge&logo=react)
+![Vite](https://img.shields.io/badge/Vite_6-000000?style=for-the-badge&logo=vite)
+![TanStack Start](https://img.shields.io/badge/TanStack_Start-000000?style=for-the-badge)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-000000?style=for-the-badge&logo=tailwindcss)
+![Supabase](https://img.shields.io/badge/Supabase-000000?style=for-the-badge&logo=supabase)
 
 ---
 
-## 📌 Overview
+## 📌 Problem Statement
 
-**Sentinel-Shield** is a real-time, AI-driven security application designed to analyze emails, messages, and suspicious URLs to block threats before they reach your inbox or compromise your personal data. By leveraging advanced machine learning algorithms and pattern recognition, Sentinel-Shield protects users against:
+Modern digital fraud, phishing, social engineering, and AI vishing operate at unprecedented speed and low marginal cost. Standard legacy security solutions suffer from critical flaws:
 
-* 🎣 **Phishing Attacks** – Deceptive emails mimicking trusted brands or organizations.
-* 💳 **Financial Fraud** – Fake invoices, wire-transfer scams, and identity theft attempts.
-* 📩 **Spam & Unsolicited Mail** – High-volume junk messages and malicious attachments.
-* 🔗 **Malicious Links & Spoofed Domains** – Suspicious URLs hidden within message content.
+1. **Passive & Reactive:** Traditional scanners act like log readers—notifying users *after* credentials have been leaked or malicious payloads executed.
+2. **High Latency & Heavy API Dependency:** Pure LLM security tools route every micro-payload to cloud APIs, incurring massive latency and ballooning API costs while remaining vulnerable to zero-day edge cases.
+3. **Privacy Compromise:** Inspecting raw payloads, text logs, and uploaded media often means storing sensitive PII (passwords, credit card numbers, personal identifiers) in central databases.
+4. **Isolated Defense Platforms:** Phishing and scam indicators reported by one user take hours or days to propagate to central security blocklists, leaving other users exposed.
 
 ---
 
-## ✨ Features
+## 💡 Solution
 
-- **⚡ Real-time Threat Analysis:** Scan suspicious text, emails, or links instantly.
-- **🤖 AI-Powered Risk Scoring:** Get an immediate safety score and detailed threat report powered by modern AI models.
-- **🔍 Explainable Safety Insights:** Understand *why* a message was flagged (e.g., sense of urgency, mismatched domain, suspicious request).
-- **🎨 Sleek & Intuitive Dashboard:** A responsive, modern interface built for quick analysis and seamless user experience.
+**Sentinel** is an ultra-fast, active-defense threat intelligence network built on top of **TanStack Start (React 19)**, **Lovable Cloud (Postgres/Auth)**, and a **Dual-AI Provider Layer**. 
+
+Sentinel moves beyond passive scanning to offer **active counter-offensives, sub-5ms local hash lookup, deepfake audio inspection, and decentralized threat sharing**.
+
+
+```
+
+[ Incoming Payload ] ──► [ Stage 0: Community Threat Graph ] ──► [ Matched? Sub-5ms Cached Verdict ]
+│
+(Uncached Vector)
+▼
+[ Stage 1: Static Heuristics ]
+│
+▼
+[ Stage 2: Dual-AI Classification ]
+(Lovable Gateway OR Groq)
+│
+▼
+[ Live Verdict Card + Active Honey-Payload ]
+
+```
+
+### Key Highlights
+* **Active Counter-Offensive (Honey-Payloads):** Deploys synthetic credit card numbers, canary tracking links, and dummy data directly to scammer forms to poison their databases.
+* **Hybrid 2-Stage Pipeline:** Runs static heuristics and zero-latency regex pre-filtering before invoking LLMs, saving up to 80% in API costs.
+* **Privacy-First (Edge PII Sanitization):** Automatically redacts sensitive identifiers and credentials prior to database persistence.
+* **Dual-AI Execution Engine:** Zero lock-in. Toggle seamlessly between server-side **Lovable AI Gateway** (`gemini-3-flash-preview`) or client-managed **Groq Keys** (`llama-3/mixtral`).
+
+---
+
+## 🏗️ System Architecture
+
+Sentinel leverages TanStack Start's SSR edge worker model to enforce strict separation between public landing surfaces and authenticated client spaces while running typed RPC functions.
+
+
+```
+              ┌─────────────────────────────────────────────────────────┐
+              │                 BROWSER / CLIENT SURFACE                │
+              │  ┌───────────────────────────┐ ┌──────────────────────┐  │
+              │  │   Public Routes (SSR)     │ │ Authenticated Shell  │  │
+              │  │  index.tsx / auth.tsx     │ │ _authenticated/ (SSR:│  │
+              │  │                           │ │  false, localStorage)│  │
+              │  └─────────────┬─────────────┘ └──────────┬───────────┘  │
+              └────────────────┼──────────────────────────┼──────────────┘
+                               │                          │
+                               ▼                          ▼
+              ┌─────────────────────────────────────────────────────────┐
+              │          TANSTACK START SERVER (Edge Worker)            │
+              │  ┌───────────────────────────────────────────────────┐  │
+              │  │ Middleware: requireSupabaseAuth (Bearer Check)    │  │
+              │  └─────────────────────────┬─────────────────────────┘  │
+              │                            ▼                            │
+              │  ┌───────────────────────────────────────────────────┐  │
+              │  │ Server Fns: scans.functions & security.functions  │  │
+              │  └─────────────┬──────────────────────────┬──────────┘  │
+              └────────────────┼──────────────────────────┼─────────────┘
+                               │                          │
+     ┌─────────────────────────┴────────┐        ┌────────┴─────────────────────────┐
+     ▼                                  ▼        ▼                                  ▼
+
+┌──────────────────┐               ┌───────────────────┐               ┌──────────────────┐
+│   STAGE 0 & 1    │               │     STAGE 2:      │               │  LOVABLE CLOUD   │
+│ Static Regex &   │               │ DUAL AI PROVIDERS │               │ (Postgres + Auth)│
+│ Threat Hash Lookup               │                   │               │                  │
+└──────────────────┘               │ ┌───────────────┐ │               └──────────────────┘
+│ │Lovable Gateway│ │              │ │ scan_history  │ │
+│ └───────────────┘ │              │ └───────────────┘ │
+│ ┌───────────────┐ │              │ ┌───────────────┐ │
+│ │   Groq API    │ │              │ │ global_threat │ │
+│ └───────────────┘ │              │ └───────────────┘ │
+└───────────────────┘              └───────────────────┘
+
+```
+
+---
+
+## 🔄 User Workflow
+
+
+```
+
+1. SUBMIT PAYLOAD ──► User submits text, URL, QR code, file, or audio snippet.
+│
+2. STAGE 0 FILTER  ──► Sub-5ms SHA-256 hash check against `global_threat_graph`.
+│
+3. HYBRID LLM SCAN ──► If uncached, routes payload + metadata to selected AI provider.
+│
+4. VERDICT & PII   ──► PII is masked; verdict, confidence (0-100%), and threats are rendered.
+│
+5. COUNTER-DEFENSE ──► If Critical/High, user triggers Active Honey-Payloads on scammer.
+│
+6. BROADCAST       ──► Anonymized threat signature propagates to global threat network.
+
+```
+
+---
+
+## ⚡ Features & Explanations
+
+### 1. Multi-Vector Scanners
+* **Text & Email Scan (`/scan`):** Analyzes raw body text, phishing email headers, and SMS messages for extortion patterns and urgency traps.
+* **URL Phishing Guard (`/url-scan`):** Inspects suspicious URLs, lookalike domains (homograph attacks), and target redirection cascades.
+* **QR Payload Shield (`/qr-shield`):** Decodes QR payloads, checking destination parameters for malicious intent before navigation.
+* **File & Document Inspection (`/file-scan`):** Scans file attachments for embedded malicious scripts, macros, and executable payloads.
+* **Vishing & Deepfake Audio Sniffer (`/voice-scan`):** Processes audio uploads or live microphone streams using speech-to-text (STT) and spectral frequency checks to flag synthetic AI voice patterns and impersonation scams.
+
+### 2. Active Defense & Counter-Offensive Engine
+* **Honey-Payload Generator:** Creates Luhn-valid fake credit card numbers, synthetic credentials, and canary tracking links.
+* **Scammer Database Poisoning:** Allows users to submit automated garbage form responses to phishing landing pages, degrading the scammer's collected data quality.
+
+### 3. Community Threat Graph (Decentralized Defense)
+* Automatically converts confirmed high-risk scan signatures into privacy-preserving SHA-256 pattern hashes.
+* Intercepts recurring attack vectors globally for all Sentinel users in <5ms without triggering an LLM call.
+
+### 4. S.E.N.T.I.N.A.L AI Assistant (`/chat`)
+* Powered by a streaming system prompt calibrating the assistant as a top-tier cybersecurity investigator and legal privacy consultant.
+* Supports rich GFM markdown rendering (formatted code trays, highlighted inline warnings, interactive links, and structured breakdown tables).
+
+### 5. Edgy Monolithic-Minimal UI
+* High-contrast black/white palette (`#08090C` dark canvas), `--radius: 0` sharp 90° corners, and heavy architectural grid lines.
+* Sticky, collapsible sidebar navigation with hidden custom scrollbars across all viewports.
+* Fully GPU-accelerated glassmorphism containers (`will-change: transform`).
 
 ---
 
 ## 🛠️ Tech Stack
 
-This application was generated and prototyped with **[Lovable](https://lovable.dev)** and is built on a modern frontend stack:
-
-* **Framework / Build Tool:** [React](https://reactjs.org/) + [Vite](https://vitejs.dev/)
-* **Language:** [TypeScript](https://www.typescriptlang.org/)
-* **Styling & UI Components:** 
-  * [Tailwind CSS](https://tailwindcss.com/)
-  * [Shadcn UI](https://ui.shadcn.com/)
-  * [Lucide React](https://lucide.dev/) (Icons)
-* **State & Routing:** [React Router](https://reactrouter.com/) / [TanStack Query](https://tanstack.com/query)
+* **Framework:** [TanStack Start](https://tanstack.com/start) (React 19 + Vite 6 + Server Functions)
+* **Styling & Design System:** [Tailwind CSS v4](https://tailwindcss.com/) + Lucide React + Custom Monolithic Utility Tokens
+* **Database & Auth:** [Supabase](https://supabase.com/) / Lovable Cloud (Postgres with Row Level Security & Google OAuth)
+* **AI Provider Layer:** 
+  * Lovable AI Gateway (`google/gemini-3-flash-preview`)
+  * Groq SDK (`llama-3.3-70b`, `mixtral-8x7b`)
+* **State & Data Fetching:** TanStack Query (React Query v5) + Zod validation
+* **Charts:** Recharts (custom monochrome styling)
 
 ---
 
-## 🚀 Getting Started
-
-Follow these steps to run **Sentinel-Shield** locally on your machine.
+## 🚀 Setup & Installation
 
 ### Prerequisites
+* **Node.js:** `^20.0.0` or higher
+* **pnpm** or **npm**
+* **Supabase Instance:** Lovable Cloud or local Supabase CLI setup
 
-Ensure you have the following installed:
-* [Node.js](https://nodejs.org/) (v18.0.0 or higher recommended)
-* `npm` or `bun` / `yarn` / `pnpm`
-
-### Installation
+### Local Setup
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/rahuldesai101/Sentinel-Shield.git](https://github.com/rahuldesai101/Sentinel-Shield.git)
-   cd Sentinel-Shield
+   git clone [https://github.com/your-org/sentinel.git](https://github.com/your-org/sentinel.git)
+   cd sentinel
 
 ```
 
@@ -73,41 +183,34 @@ Ensure you have the following installed:
 ```bash
 npm install
 # or
-bun install
+pnpm install
 
 ```
 
 
-3. **Set up Environment Variables:**
-Create a `.env` file in the root directory (you can copy `.env.example` if available) and add any required API keys (e.g., AI model API keys, backend endpoints):
+3. **Configure Environment Variables:**
+Create a `.env` file in the root directory:
 ```env
-VITE_AI_API_KEY=your_api_key_here
+VITE_SUPABASE_URL=[https://your-supabase-project.supabase.co](https://your-supabase-project.supabase.co)
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+LOVABLE_API_KEY=your-lovable-gateway-key-if-applicable
 
 ```
 
 
-4. **Start the development server:**
+4. **Run Database Migrations / Schema Setup:**
+Ensure `profiles`, `scan_history`, and `global_threat_graph` tables are initialized with proper RLS policies in your Supabase project.
+5. **Start the Development Server:**
 ```bash
 npm run dev
 # or
-bun dev
+pnpm dev
 
 ```
 
 
-5. **Open the app:**
-Navigate to `http://localhost:8080` (or the port indicated in your terminal) in your web browser.
+Navigate to `http://localhost:3000` to access Sentinel.
 
----
-
-## 📦 Available Scripts
-
-In the project directory, you can run:
-
-* `npm run dev` – Starts the development server with Hot Module Replacement (HMR).
-* `npm run build` – Builds the production-ready static assets into the `dist` folder.
-* `npm run preview` – Locally previews the production build.
-* `npm run lint` – Runs ESLint to check for code quality and errors.
 
 ---
 
